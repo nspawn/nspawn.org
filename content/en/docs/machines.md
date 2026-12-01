@@ -32,8 +32,8 @@ names the nspawn binary that wrote it, which is why nspawn belongs in
 resource limits, when it has them, and, for an app machine and for a booted one
 whose output goes to nspawn's journal (the default), the `ExecStart=` that runs
 systemd-nspawn through `nspawn attach-exec`, which is how `run -i` and `run -t`
-hand the program an input or a terminal and how the output reaches that
-journal.
+hand the program an input or a terminal, how a program without a terminal gets
+pipes, and how the output reaches that journal.
 
 ## start
 
@@ -134,7 +134,15 @@ starts with a dash comes after `--`. Without `-d` it stays with the machine:
   Ctrl-C, SIGTERM, SIGHUP and SIGQUIT go to the program; a third Ctrl-C within a
   second leaves the machine running and returns.
 - `-i` gives the program this standard input, `-t` a terminal; closing that
-  terminal stops the machine, since nothing would read it any more.
+  terminal stops the machine, since nothing would read it any more. The machine
+  keeps both for the starts that follow, as it keeps compose's `stdin_open` and
+  `tty` and the Docker API's `OpenStdin` and `Tty`: with `-d`, or on a start
+  without a run, `-i` is an input that stays open and holds nothing, and `-t` a
+  terminal whose output goes into the machine's log. Without `-t` an app's
+  program has no terminal and no `/dev/console` and writes its output and errors
+  into the log itself; without `-i` its input is empty, so a shell an image runs
+  by default ends at once. `create -i` and `-t` do the same for a machine made
+  without a run.
 - `--rm` removes the machine once it ends, and leaves nothing behind when the
   start fails. Named volumes stay, and so does an image the run had to pull,
   under the image's local name; without `--name` the

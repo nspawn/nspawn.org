@@ -113,7 +113,8 @@ The runner runs as root, or as a user that a polkit rule lets through.
   host, a user namespace mode, another runtime, `VolumesFrom`, an IPv6 address).
 - Attach, with the input: `docker run -i`, `docker run -it` and `docker start -ai`
   give the program their input, and an attach that keeps the input gets the output
-  byte for byte.
+  byte for byte; an attach without the input follows the output. A container
+  made without `Tty` has no terminal, and without `OpenStdin` an empty input.
 - Exec: a terminal or the two streams apart, the input, variables, working
   directory and user. On a terminal, the end of the input or the client's hangup
   sends the command SIGHUP.

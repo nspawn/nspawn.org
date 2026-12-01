@@ -3,7 +3,7 @@ title: Command reference
 linkTitle: Reference
 weight: 10
 description: >-
-  Every command and option of nspawn 3.3.2.
+  Every command and option of nspawn 3.4.0.
 ---
 
 `nspawn --help` and `nspawn COMMAND --help` list the options; this page
@@ -79,9 +79,10 @@ Query the hub (an OCI registry).
 nspawn hub ls [FILTER] [--no-tags]
 ```
 
-Lists the repositories of the registry with their tags. `FILTER` keeps the
-repositories whose name contains that text; `--no-tags` skips the tag query of
-every repository, which is faster on big registries. `hub list` is an alias.
+Lists the repositories of the registry with their tags; one deleted while it
+lists is left out. `FILTER` keeps the repositories whose name contains that
+text; `--no-tags` skips the tag query of every repository, which is faster on
+big registries. `hub list` is an alias.
 
 ### hub tags
 
@@ -159,7 +160,7 @@ nspawn create SOURCE NAME [--backend BACKEND] [--network NETWORK]... [--network-
               [-v SOURCE:TARGET[:ro]]... [-l KEY=VALUE]... [--restart POLICY] [-m SIZE] [--memory-swap SIZE]
               [--cpus N] [--pids-limit N] [HEALTHCHECK OPTIONS] [OTHER OPTIONS] [--interface IFACE]... [--secret SECRET]...
               [--depends-on NAME[:CONDITION][:optional]]... [--env-file FILE]... [--label-file FILE]...
-              [--mount type=TYPE,source=SRC,target=DST]... [--ip [NETWORK=]IP]... [--gpus REQUEST]... [-f] [--no-verify] [-- ARGUMENTS...]
+              [--mount type=TYPE,source=SRC,target=DST]... [--ip [NETWORK=]IP]... [--gpus REQUEST]... [-i] [-t] [-f] [--no-verify] [-- ARGUMENTS...]
 ```
 
 Makes another machine from a local image without
@@ -181,6 +182,8 @@ the image's own name, as `run` does. The layers are shared with the source.
 | `-l`, `--label KEY=VALUE` | Label the machine, on top of the image's own labels. Not inherited from the source. |
 | `--restart`, `-m`, `--memory-swap`, `--cpus`, `--pids-limit` | Restart policy and limits, as for [start](#start). Not inherited from the source. |
 | the healthcheck options, the other options, `--env-file`, `--label-file`, `--mount`, `--ip`, `--gpus`, `--interface`, `--secret`, `--depends-on` | As for [start](#start). Not inherited from the source; a fixed address cannot be shared, so a copy gets one of its own. |
+| `-i`, `--interactive` | App images: keep the program's input open on its starts, holding nothing, as `run -d -i` does. |
+| `-t`, `--tty` | App images: give the program a terminal on its starts, as `run -d -t` does. |
 | `-f`, `--force` | Replace an existing machine with the same name. |
 | `--no-verify` | Skip the signature check of an image that has to be pulled (a local source is not checked). |
 | `-- ARGUMENTS...` | App images: replace the image's cmd; they follow its entrypoint. |
@@ -523,11 +526,11 @@ nspawn generate [NAME...]
 
 Prints the nspawn commands that make machines again, on another host or on
 this one, as a shell script: `network create` for the networks they join, then
-`run -d --pull always` for each machine with every flag it keeps, after the
-machines it depends on or takes its network from, which come along when they
-are not named. An image without flags of its own is pulled again instead,
-unless another machine takes its network. Without names it covers every
-machine nspawn has. What a flag cannot carry is said in comments at the top:
+`run -d --pull always` for each machine with every flag it keeps, `-i` and `-t`
+among them, after the machines it depends on or takes its network from, which
+come along when they are not named. An image without flags of its own is pulled
+again instead, unless another machine takes its network. Without names it covers
+every machine nspawn has. What a flag cannot carry is said in comments at the top:
 secrets, encrypted for this host, which `nspawn secret create` makes again on
 the other one; host directories a machine mounts; images made on this host
 (built, committed, loaded or imported), which have to be pushed first or
@@ -659,8 +662,8 @@ image shows its console until it powers off, and Ctrl-C powers it off.
 | `COMMAND [ARGUMENT...]` | App images: replace the image's cmd and follow its entrypoint; everything after the reference that is not an option of `run`, or everything after `--`, which a command that starts with a dash needs. |
 | `-d`, `--detach` | Start the machine in the background and return; `nspawn logs -f NAME` follows its output. |
 | `--rm` | Remove the machine once it ends, with or without `-d`; named volumes stay. An image the run had to pull is kept under the image's local name when that name is free, and without `--name` the machine gets a name of its own (`alpine-3-1f0c9a2e`). Refused with a restart policy. A run that fails to start leaves nothing behind. |
-| `-i`, `--interactive` | App images: give the program this standard input. Not with `-d`. |
-| `-t`, `--tty` | App images: give the program a terminal; Ctrl-C and resizes reach it through the terminal. Closing the terminal stops the machine. With `-i` on a booted image: wait for it to boot, open a root shell, and power it off when the shell ends, with the shell's exit code. Not with `-d`. |
+| `-i`, `--interactive` | App images: give the program this standard input, or with `-d` an input that stays open and holds nothing; the machine keeps it open on its later starts. Without `-i` the program's input is empty. |
+| `-t`, `--tty` | App images: give the program a terminal, and on its later starts one whose output goes into the machine's log; Ctrl-C and resizes reach it through the terminal. Closing the terminal of an attached run stops the machine. Without `-t` the program has no terminal and no `/dev/console`. With `-i` on a booted image, attached: wait for it to boot, open a root shell, and power it off when the shell ends, with the shell's exit code. |
 | `-n`, `--name NAME` | Name of the machine. Default: derived from the image's name or reference, for example `nginx-1.27`; where an image has that name, the one run makes the machine from (`nspawn build -t app:1 .`, then `nspawn run app:1`) or another, the machine goes beside it under the first free `NAME-N` (`app-1-2`), which a note says, and the image stays for the next run, whatever `--force`, `--pull` and `--mode` say; `stop`, `logs` and `rm` then take the machine as `NAME-N`. A machine that has the name, or an image that has a name given here, is refused unless `--force`, with a pointer to `start` for a machine. |
 | `--pull missing\|always\|never` | When to ask the registry. `missing`, the default: a local image with the same reference is made into the machine, as `create` does, and the registry is asked only when there is none. `always`: every time, for the image the tag names now. `never`: a local image or nothing. |
 | `--backend auto\|overlay\|flat\|mstack` | How to assemble the machine, as for `pull`. |
@@ -1261,7 +1264,9 @@ the `--help` texts.
 `ExecStopPost`, preceded by `nspawn await-dependencies NAME` for a machine
 with `--depends-on`, and `nspawn health-run NAME` is what
 `nspawn-health-NAME.service` runs to probe a machine's healthcheck. `nspawn
-attach-exec NAME -- ...` is the drop-in's `ExecStart=`, `nspawn api-serve NAME`
+attach-exec NAME -- ...` is the drop-in's `ExecStart=`, `nspawn attach-relay` the
+process it starts to copy the output of a program without a terminal into the
+journal, `nspawn api-serve NAME`
 is what `nspawn-api@NAME.service` runs and `nspawn api-serve` what
 `nspawn-api.service` runs, and `nspawn remove-after-exit` removes a
 `run --rm` machine. They are not meant to be typed and are hidden from `--help`.

@@ -114,7 +114,9 @@ with `-v`, the volume.
   depends on what, so `down SERVICE` takes the services that depend on it too.
   With the files it takes that service alone.
 - A machine is made anew when its service changed, which its
-  `com.docker.compose.config-hash` label records, or its image did.
+  `com.docker.compose.config-hash` label records, or its image did, and when
+  its terminal or open input is not the one its service's `tty` and
+  `stdin_open` ask for.
 - A bind source that is missing is made by compose, which runs as you. One
   under a directory you cannot look into (`/etc/letsencrypt/live` for anyone
   but root) is left to the service, which runs as root and mounts it, or
